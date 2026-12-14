@@ -11,7 +11,7 @@ module.exports = async (req, res) => {
     for (const [username, key, pw, role] of list) {
       let id = existing[s.mail(username)];
       if (!id) {
-        const r = await fetch(s.URL_ + '/auth/v1/admin/users', { method: 'POST', headers: s.H(s.SK), body: JSON.stringify({ email: s.mail(username), password: pw, email_confirm: true, user_metadata: { must_change_password: role !== 'admin' } }) });
+        const r = await fetch(s.URL_ + '/auth/v1/admin/users', { method: 'POST', headers: s.H(s.SK), body: JSON.stringify({ email: s.mail(username), password: pw, email_confirm: true }) });
         const j = await r.json();
         if (!r.ok) { out.push(username + ': FAILED ' + (j.msg || j.message || r.status)); continue; }
         id = j.id;

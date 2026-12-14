@@ -415,7 +415,7 @@
       name: acct.role === 'admin' ? 'Administrator' : unitName(acct.union_key),
       admin: acct.role === 'admin'
     };
-    state.forcePwChange = acct.role !== 'admin' && acct.password === acct.union_key + '@123';
+    state.forcePwChange = false;
     try {
       sessionStorage.setItem(LOCAL_SESSION_KEY, acct.union_key);
     } catch (_) {}
@@ -527,9 +527,7 @@
       admin: member.role === 'admin'
     };
 
-    const mustFlag = session.user.user_metadata && session.user.user_metadata.must_change_password === true;
-    const usedDefault = Boolean(enteredPassword && !state.me.admin && enteredPassword === state.me.id + '@123');
-    state.forcePwChange = !state.me.admin && (mustFlag || usedDefault);
+    state.forcePwChange = false;
 
     enterApp();
     return true;
@@ -2542,7 +2540,7 @@
       await loadMembers();
       state.me.username = username;
       $('#acct-username').textContent = '@' + username;
-      state.forcePwChange = acct.role !== 'admin' && acct.password === acct.union_key + '@123';
+      state.forcePwChange = false;
       $('#pwm-close').hidden = false;
       $('#pw-cancel').textContent = 'Cancel';
       setAlert(msgEl, 'Credentials updated successfully.', 'success');

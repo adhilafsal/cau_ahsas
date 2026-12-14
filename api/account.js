@@ -41,7 +41,7 @@ module.exports = async (req, res) => {
       return r.ok ? res.status(200).json({ ok: true }) : bad(res, 400, 'Could not change password.');
     }
     if (b.action === 'reset') {
-      const r = await s.adminUpdate(t.id, { email: s.mail(t.union_key), password: t.union_key + '@123', email_confirm: true, user_metadata: { must_change_password: true } });
+      const r = await s.adminUpdate(t.id, { email: s.mail(t.union_key), password: t.union_key + '@123', email_confirm: true, user_metadata: { must_change_password: false } });
       if (!r.ok) return bad(res, 400, 'Could not reset.');
       await s.rest('members?id=eq.' + t.id, { method: 'PATCH', body: JSON.stringify({ username: t.union_key }) });
       return res.status(200).json({ ok: true });
