@@ -430,16 +430,23 @@
       if (path === 'account') return localApiAccount(payload || {});
       return { ok: true };
     }
-    const { data: { session } } = await state.sb.auth.getSession();
+    let { data: { session } } = await state.sb.auth.getSession();
     if (!session) throw new Error('Session expired. Please sign in again.');
-    const res = await fetch('/api/' + path, {
-      method: 'POST',
-      headers: {
-        'Content-Type': 'application/json',
-        Authorization: 'Bearer ' + session.access_token
-      },
-      body: JSON.stringify(payload || {})
-    });
+    const send = token =>
+      fetch('/api/' + path, {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          Authorization: 'Bearer ' + token
+        },
+        body: JSON.stringify(payload || {})
+      });
+    let res = await send(session.access_token);
+    if (res.status === 401) {
+      const refreshed = await state.sb.auth.refreshSession();
+      session = refreshed.data && refreshed.data.session;
+      if (session) res = await send(session.access_token);
+    }
     const json = await res.json().catch(() => ({}));
     if (!res.ok) throw new Error(json.error || 'Request failed.');
     return json;
@@ -2523,13 +2530,15 @@
     if (nextPw && nextPw.length < 6) {
       return setAlert(msgEl, 'New password must be at least 6 characters.', 'error');
     }
-    if (nextPw && !state.me.admin && nextPw === state.me.id + '@123') {
-      return setAlert(msgEl, 'New password must be different from the initial default password.', 'error');
-    }
     if (nextPw !== confirmPw) {
       return setAlert(msgEl, 'New password and confirmation do not match.', 'error');
     }
 
+    const submitBtn = $('#pw-form button[type="submit"]');
+    if (submitBtn) {
+      submitBtn.disabled = true;
+      submitBtn.textContent = 'Saving…';
+    }
     try {
       await apiPost('account', {
         action: 'self',
@@ -2537,6 +2546,13 @@
         username,
         password: nextPw
       });
+      if (!state.localMode) {
+        const { error: reAuthErr } = await state.sb.auth.signInWithPassword({
+          email: mailFor(username),
+          password: nextPw || current
+        });
+        if (reAuthErr) throw new Error('Credentials updated. Please sign in again.');
+      }
       await loadMembers();
       state.me.username = username;
       $('#acct-username').textContent = '@' + username;
@@ -2549,6 +2565,11 @@
       }, 900);
     } catch (err) {
       setAlert(msgEl, err.message || 'Could not update credentials.', 'error');
+    } finally {
+      if (submitBtn) {
+        submitBtn.disabled = false;
+        submitBtn.textContent = 'Save Changes';
+      }
     }
   });
 

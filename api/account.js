@@ -22,7 +22,6 @@ module.exports = async (req, res) => {
       const p = { email: s.mail(nu), email_confirm: true };
       if (b.password) {
         if (b.password.length < 6) return bad(res, 400, 'New password needs at least 6 characters.');
-        if (b.password === me.union_key + '@123') return bad(res, 400, 'Please choose a password different from the default password.');
         p.password = b.password;
         p.user_metadata = { ...(u.user_metadata || {}), must_change_password: false };
       }
