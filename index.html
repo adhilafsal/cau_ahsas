@@ -1,0 +1,958 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>AHSAS CAU – Assessment Desk</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Source+Serif+4:opsz,wght@8..60,500;8..60,600;8..60,700&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="/styles.css">
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.min.js"></script>
+</head>
+<body>
+
+  <!-- =====================================================================
+       LOGIN PAGE
+       ===================================================================== -->
+  <section id="login-view" class="login-page">
+    <header class="login-header">
+      <div class="brand">
+        <div class="brand-mark">A</div>
+        <div>
+          <span class="brand-name">AHSAS CAU</span>
+          <span class="brand-sub">Assessment Desk</span>
+        </div>
+      </div>
+      <div class="login-header-meta">Union Report Submission &amp; Assessment Portal</div>
+    </header>
+
+    <main class="login-main">
+      <div class="login-intro">
+        <div class="login-eyebrow">AHSAS CAU · Assessment Desk</div>
+        <h1>Report. Review. Rise.</h1>
+        <p>Union Report Submission &amp; Assessment Portal.</p>
+      </div>
+
+      <div class="login-card">
+        <h2>Welcome back</h2>
+        <p class="sub">Sign in to your union or department account.</p>
+
+        <form id="login-form" novalidate>
+          <div class="field">
+            <label for="login-user">Username</label>
+            <input id="login-user" type="text" autocomplete="username" autocapitalize="none" required>
+          </div>
+          <div class="field">
+            <label for="login-pass">Password</label>
+            <div class="pw-wrap">
+              <input id="login-pass" type="password" autocomplete="current-password" required>
+              <button type="button" class="pw-toggle" data-toggle-pw="login-pass">Show</button>
+            </div>
+          </div>
+
+          <div id="login-err" class="alert alert-error" role="alert"></div>
+
+          <button id="login-submit" type="submit" class="btn btn-full" style="margin-top: 10px;">Sign In</button>
+        </form>
+      </div>
+    </main>
+  </section>
+
+  <!-- =====================================================================
+       MAINTENANCE VIEW (SHOWN TO NON-ADMINS WHEN ADMIN PAUSES SITE)
+       ===================================================================== -->
+  <section id="maintenance-view" class="login-page" hidden>
+    <header class="login-header">
+      <div class="brand">
+        <div class="brand-mark">A</div>
+        <div>
+          <span class="brand-name">AHSAS CAU</span>
+          <span class="brand-sub">Assessment Desk</span>
+        </div>
+      </div>
+      <button id="maint-logout" type="button" class="btn btn-secondary btn-pill">Logout</button>
+    </header>
+
+    <main class="page-container" style="flex:1; display:flex; align-items:center; justify-content:center;">
+      <div class="surface" style="max-width:540px; width:100%; text-align:center; padding:44px 36px;">
+        <div class="login-eyebrow" style="margin-bottom:12px;">Maintenance &amp; Audit</div>
+        <h1 style="font-size:30px; margin-bottom:12px;">Portal Temporarily Paused</h1>
+        <p id="maint-view-msg" style="color:var(--text-sec); font-size:15px; line-height:1.65;">
+          Assessment auditing is currently underway. Final results and standings will be announced shortly.
+        </p>
+      </div>
+    </main>
+  </section>
+
+  <!-- =====================================================================
+       AUTHENTICATED APPLICATION SHELL (TOP NAVIGATION)
+       ===================================================================== -->
+  <div id="app-shell" class="app-shell" hidden>
+    <header class="topnav-wrap">
+      <div class="topnav">
+        <div id="brand-home" class="brand" role="button" tabindex="0">
+          <div class="brand-mark">A</div>
+          <div>
+            <span class="brand-name">AHSAS CAU</span>
+            <span class="brand-sub">Assessment Desk</span>
+          </div>
+        </div>
+
+        <nav id="topnav-links" class="topnav-links" aria-label="Primary Navigation"></nav>
+
+        <div class="topnav-right">
+          <span id="period-pill" class="status-pill"><span class="dot"></span><span id="period-pill-text">Checking…</span></span>
+          <button id="nav-primary-cta" type="button" class="btn btn-pill" hidden>Submit Report</button>
+
+          <div class="dropdown">
+            <button id="acct-menu-btn" type="button" class="btn btn-secondary btn-pill">
+              <span id="acct-btn-label">Account</span>
+              <span style="font-size: 10px; opacity: 0.7;">&#9662;</span>
+            </button>
+            <div id="acct-menu" class="dropdown-menu" hidden>
+              <div class="dropdown-head">
+                <strong id="acct-name"></strong>
+                <span id="acct-username"></span>
+              </div>
+              <button id="open-pw-modal" type="button" class="dropdown-item">Change Password</button>
+              <div class="dropdown-sep"></div>
+              <button id="logout-btn" type="button" class="dropdown-item danger">Logout</button>
+            </div>
+          </div>
+
+          <button id="mobile-toggle" class="mobile-toggle" type="button" aria-label="Toggle navigation">&#9776;</button>
+        </div>
+      </div>
+
+      <div id="mobile-drawer" class="mobile-drawer" hidden>
+        <div id="mobile-nav-list" class="mobile-drawer-list"></div>
+      </div>
+    </header>
+
+    <main class="page-container">
+      <div id="global-alert" class="alert alert-warning"></div>
+
+      <!-- ================= UNION: WORKSPACE ================= -->
+      <section id="view-u-workspace" class="app-view" hidden>
+        <div class="page-header">
+          <div>
+            <h1 id="u-welcome">Welcome back</h1>
+            <p id="u-period-desc">Checking submission period status…</p>
+          </div>
+          <button id="u-goto-submit" type="button" class="btn btn-pill">Submit Report</button>
+        </div>
+
+        <div id="u-stats" class="summary-strip"></div>
+
+        <div class="section">
+          <div class="section-head">
+            <div>
+              <h2>Recent Submissions</h2>
+              <p class="section-sub">Your latest submitted reports and assessment status.</p>
+            </div>
+            <button id="u-goto-all" type="button" class="btn btn-secondary btn-sm">View All Submissions</button>
+          </div>
+          <div class="table-wrap">
+            <table>
+              <thead>
+                <tr>
+                  <th>Report Title</th>
+                  <th>Category</th>
+                  <th>Submitted Date</th>
+                  <th>Status</th>
+                  <th>Marks</th>
+                  <th>Action</th>
+                </tr>
+              </thead>
+              <tbody id="u-recent-body"></tbody>
+            </table>
+          </div>
+        </div>
+      </section>
+
+      <!-- ================= UNION: SUBMIT / EDIT REPORT ================= -->
+      <section id="view-u-submit" class="app-view" hidden>
+        <div class="page-header">
+          <div>
+            <h1 id="sub-form-title">Submit Report</h1>
+            <p id="sub-form-subtitle">Submit an activity, publication, achievement, or bonus report for assessment.</p>
+          </div>
+        </div>
+
+        <div id="sub-closed-banner" class="alert alert-error" hidden>
+          Submissions are currently closed by the administrator. You cannot submit new reports until the submission period is reopened.
+        </div>
+
+        <div class="surface">
+          <form id="sub-form" novalidate>
+            <div class="grid-2">
+              <div class="field">
+                <label for="f-cat">Assessment Category</label>
+                <select id="f-cat" required></select>
+              </div>
+              <div class="field">
+                <label for="f-subcat">Subcategory / Campaign Name</label>
+                <input id="f-subcat" type="text" placeholder="Enter subcategory or campaign name" required>
+              </div>
+            </div>
+
+            <div class="grid-2">
+              <div class="field">
+                <label for="f-title">Report Title</label>
+                <input id="f-title" type="text" placeholder="Enter a clear report title" required>
+              </div>
+              <div class="field">
+                <label for="f-date">Activity Date</label>
+                <input id="f-date" type="date" required>
+              </div>
+            </div>
+
+            <div class="field">
+              <label for="f-desc">Description</label>
+              <textarea id="f-desc" placeholder="Describe the activity, scope, participation, and outcomes" required></textarea>
+            </div>
+
+            <div class="field">
+              <label>Supporting Photos &amp; Documents <span style="color:var(--disapproved);">*</span></label>
+              <div id="f-dropzone" class="dropzone">
+                <div class="dropzone-title">Drag and drop photos here, or <span>browse files</span></div>
+                <div class="dropzone-sub">At least 1 photo (JPG, PNG, WEBP) is compulsory. Additional PDF, DOCX, XLSX, ZIP, or MP4 files are optional (up to 50 MB each, max 5 files).</div>
+              </div>
+              <input id="f-file-input" type="file" multiple hidden accept="image/*,.pdf,.zip,.docx,.xlsx,video/*">
+              <div id="f-file-list" class="file-list"></div>
+            </div>
+
+            <div class="grid-2">
+              <div class="field">
+                <label for="f-link">External Proof Link (optional)</label>
+                <input id="f-link" type="url" placeholder="https://...">
+              </div>
+              <div class="field">
+                <label for="f-details">Additional Details (optional)</label>
+                <input id="f-details" type="text" placeholder="Venue, coordinator, reference number, etc.">
+              </div>
+            </div>
+
+            <div id="sub-form-msg" class="alert"></div>
+
+            <div class="btn-row" style="margin-top: 20px;">
+              <button id="f-submit-btn" type="submit" class="btn">Submit Report</button>
+              <button id="f-cancel-btn" type="button" class="btn btn-secondary">Cancel</button>
+            </div>
+          </form>
+        </div>
+      </section>
+
+      <!-- ================= UNION: MY SUBMISSIONS ================= -->
+      <section id="view-u-submissions" class="app-view" hidden>
+        <div class="page-header">
+          <div>
+            <h1>My Submissions</h1>
+            <p>Review all reports submitted by your account, including assessment marks and remarks.</p>
+          </div>
+          <button id="u-sub-new-btn" type="button" class="btn btn-pill">Submit Report</button>
+        </div>
+
+        <div class="filter-bar">
+          <div class="field">
+            <label for="u-search">Search</label>
+            <input id="u-search" type="search" placeholder="Report ID, title, subcategory…">
+          </div>
+          <div class="field">
+            <label for="u-filter-cat">Category</label>
+            <select id="u-filter-cat">
+              <option value="">All Categories</option>
+            </select>
+          </div>
+          <div class="field">
+            <label for="u-filter-status">Status</label>
+            <select id="u-filter-status">
+              <option value="">All Statuses</option>
+              <option value="pending">Pending</option>
+              <option value="approved">Approved</option>
+              <option value="rejected">Disapproved</option>
+            </select>
+          </div>
+        </div>
+
+        <div id="u-sub-msg" class="alert"></div>
+
+        <div class="table-wrap">
+          <table>
+            <thead>
+              <tr>
+                <th>Report ID</th>
+                <th>Report Title</th>
+                <th>Category</th>
+                <th>Subcategory</th>
+                <th>Submission Date</th>
+                <th>Status</th>
+                <th>Marks</th>
+                <th>Actions</th>
+              </tr>
+            </thead>
+            <tbody id="u-sub-body"></tbody>
+          </table>
+        </div>
+      </section>
+
+      <!-- ================= UNION: PROFILE ================= -->
+      <section id="view-u-profile" class="app-view" hidden>
+        <div class="page-header">
+          <div>
+            <h1>Profile</h1>
+            <p>Manage official union or department contact information and logo.</p>
+          </div>
+        </div>
+
+        <div class="surface">
+          <form id="profile-form" novalidate>
+            <div class="field">
+              <label for="pf-union-name">Union / Department Name</label>
+              <input id="pf-union-name" type="text" readonly>
+              <div class="hint">Identity is managed by the institution and cannot be altered.</div>
+            </div>
+
+            <div class="field">
+              <label>Union Logo</label>
+              <div class="logo-upload-row">
+                <div id="pf-logo-preview" class="profile-logo-preview">A</div>
+                <div style="flex:1; min-width: 220px;">
+                  <input id="pf-logo-file" type="file" accept="image/*" hidden>
+                  <div class="btn-row">
+                    <button id="pf-logo-btn" type="button" class="btn btn-secondary btn-sm">Upload Logo</button>
+                    <button id="pf-logo-clear" type="button" class="btn btn-secondary btn-sm">Remove Logo</button>
+                  </div>
+                  <div class="hint">PNG or JPG recommended. Stored securely in your union folder.</div>
+                </div>
+              </div>
+            </div>
+
+            <div class="field">
+              <label for="pf-desc">Description</label>
+              <textarea id="pf-desc" placeholder="Brief overview of your union or department"></textarea>
+            </div>
+
+            <div class="grid-2">
+              <div class="field">
+                <label for="pf-pres">President / Head Name</label>
+                <input id="pf-pres" type="text">
+              </div>
+              <div class="field">
+                <label for="pf-sec">Secretary Name</label>
+                <input id="pf-sec" type="text">
+              </div>
+              <div class="field">
+                <label for="pf-contact">Contact Person</label>
+                <input id="pf-contact" type="text">
+              </div>
+              <div class="field">
+                <label for="pf-email">Email</label>
+                <input id="pf-email" type="email">
+              </div>
+              <div class="field">
+                <label for="pf-phone">Phone Number</label>
+                <input id="pf-phone" type="tel">
+              </div>
+            </div>
+
+            <div id="pf-msg" class="alert"></div>
+            <button type="submit" class="btn" style="margin-top: 8px;">Save Profile</button>
+          </form>
+        </div>
+      </section>
+
+      <!-- ================= SHARED: LEADERBOARD ================= -->
+      <section id="view-leaderboard" class="app-view" hidden>
+        <div class="page-header">
+          <div>
+            <h1>Leaderboard</h1>
+            <p>Rankings are calculated automatically from administrator-approved marks. Pending and disapproved reports do not contribute marks.</p>
+          </div>
+          <button id="lb-maint-btn" type="button" class="btn btn-secondary btn-pill">Pause for Maintenance</button>
+        </div>
+
+        <div class="section">
+          <div class="section-head">
+            <div>
+              <h2>Union Leaderboard</h2>
+              <p class="section-sub">Official standings for the 7 student unions.</p>
+            </div>
+          </div>
+          <div class="table-wrap">
+            <table>
+              <thead>
+                <tr>
+                  <th style="width: 90px;">Rank</th>
+                  <th>Union</th>
+                  <th>Approved Reports</th>
+                  <th>Total Marks</th>
+                </tr>
+              </thead>
+              <tbody id="lb-unions-body"></tbody>
+            </table>
+          </div>
+        </div>
+
+        <div class="section">
+          <div class="section-head">
+            <div>
+              <h2>Department Leaderboard</h2>
+              <p class="section-sub">Separate standings for academic departments.</p>
+            </div>
+          </div>
+          <div class="table-wrap">
+            <table>
+              <thead>
+                <tr>
+                  <th style="width: 90px;">Rank</th>
+                  <th>Department</th>
+                  <th>Approved Reports</th>
+                  <th>Total Marks</th>
+                </tr>
+              </thead>
+              <tbody id="lb-depts-body"></tbody>
+            </table>
+          </div>
+        </div>
+      </section>
+
+      <!-- ================= ADMIN: DASHBOARD ================= -->
+      <section id="view-a-dashboard" class="app-view" hidden>
+        <div class="page-header">
+          <div>
+            <h1>Admin Dashboard</h1>
+            <p>Institutional overview of union and department report assessments.</p>
+          </div>
+          <div class="btn-row">
+            <button id="a-dash-review-btn" type="button" class="btn btn-pill">Review Pending</button>
+            <button id="a-dash-period-btn" type="button" class="btn btn-secondary btn-pill">Submission Period</button>
+            <button id="a-dash-maint-btn" type="button" class="btn btn-secondary btn-pill">Pause for Maintenance</button>
+          </div>
+        </div>
+
+        <div id="a-stats" class="summary-strip summary-strip-5"></div>
+
+        <div class="section">
+          <div class="section-head">
+            <div>
+              <h2>Recent Submissions</h2>
+              <p class="section-sub">Latest reports received across unions and departments.</p>
+            </div>
+            <button id="a-dash-all-btn" type="button" class="btn btn-secondary btn-sm">All Submissions</button>
+          </div>
+          <div class="table-wrap">
+            <table>
+              <thead>
+                <tr>
+                  <th>Report ID</th>
+                  <th>Union / Department</th>
+                  <th>Report Title</th>
+                  <th>Category</th>
+                  <th>Submitted</th>
+                  <th>Status</th>
+                  <th>Marks</th>
+                  <th>Action</th>
+                </tr>
+              </thead>
+              <tbody id="a-recent-body"></tbody>
+            </table>
+          </div>
+        </div>
+
+        <div class="split-2">
+          <div class="section">
+            <div class="section-head">
+              <div>
+                <h2>Union-wise Overview</h2>
+                <p class="section-sub">Reports and approved marks by unit.</p>
+              </div>
+            </div>
+            <div class="table-wrap">
+              <table style="min-width: 0;">
+                <thead>
+                  <tr>
+                    <th>Unit</th>
+                    <th>Reports</th>
+                    <th>Marks</th>
+                  </tr>
+                </thead>
+                <tbody id="a-union-overview"></tbody>
+              </table>
+            </div>
+          </div>
+
+          <div class="section">
+            <div class="section-head">
+              <div>
+                <h2>Category-wise Overview</h2>
+                <p class="section-sub">Distribution across the 4 official categories.</p>
+              </div>
+            </div>
+            <div class="table-wrap">
+              <table style="min-width: 0;">
+                <thead>
+                  <tr>
+                    <th>Category</th>
+                    <th>Reports</th>
+                    <th>Marks</th>
+                  </tr>
+                </thead>
+                <tbody id="a-cat-overview"></tbody>
+              </table>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- ================= ADMIN: SUBMISSIONS & EVALUATION ================= -->
+      <section id="view-a-submissions" class="app-view" hidden>
+        <div class="page-header">
+          <div>
+            <h1 id="a-sub-heading">All Submissions</h1>
+            <p id="a-sub-desc">Filter, inspect, and evaluate reports submitted by unions and departments.</p>
+          </div>
+          <button id="a-sub-maint-btn" type="button" class="btn btn-secondary btn-pill">Pause for Maintenance</button>
+        </div>
+
+        <div id="a-sub-tabs" class="page-subnav"></div>
+
+        <div class="surface" style="padding: 20px 22px;">
+          <div class="filter-bar">
+            <div class="field" id="af-unit-wrap">
+              <label for="af-unit">Union / Department</label>
+              <select id="af-unit"></select>
+            </div>
+            <div class="field">
+              <label for="af-cat">Assessment Category</label>
+              <select id="af-cat">
+                <option value="">All Categories</option>
+              </select>
+            </div>
+            <div class="field">
+              <label for="af-subcat">Subcategory</label>
+              <input id="af-subcat" type="search" placeholder="Filter subcategory…">
+            </div>
+            <div class="field">
+              <label for="af-status">Status</label>
+              <select id="af-status">
+                <option value="">All Statuses</option>
+                <option value="pending">Pending</option>
+                <option value="approved">Approved</option>
+                <option value="rejected">Disapproved</option>
+              </select>
+            </div>
+            <div class="field">
+              <label for="af-date-from">From Date</label>
+              <input id="af-date-from" type="date">
+            </div>
+            <div class="field">
+              <label for="af-date-to">To Date</label>
+              <input id="af-date-to" type="date">
+            </div>
+          </div>
+
+          <div class="btn-row" style="justify-content: space-between;">
+            <label class="checkbox-row">
+              <input id="af-grouped" type="checkbox" checked>
+              <span>Group by Union / Department</span>
+            </label>
+            <button id="af-clear" type="button" class="btn btn-secondary btn-sm">Reset Filters</button>
+          </div>
+
+          <div id="a-sub-msg" class="alert"></div>
+        </div>
+
+        <div id="a-sub-container"></div>
+      </section>
+
+      <!-- ================= ADMIN: ANALYTICS ================= -->
+      <section id="view-a-analytics" class="app-view" hidden>
+        <div class="page-header">
+          <div>
+            <h1>Analytics</h1>
+            <p>Institutional assessment performance across unions, departments, and categories.</p>
+          </div>
+        </div>
+
+        <div class="section">
+          <div class="section-head">
+            <div>
+              <h2>Unit Performance Summary</h2>
+              <p class="section-sub">Submission breakdown, approval count, and total awarded marks.</p>
+            </div>
+          </div>
+          <div class="table-wrap">
+            <table>
+              <thead>
+                <tr>
+                  <th>Union / Department</th>
+                  <th>Type</th>
+                  <th>Total Reports</th>
+                  <th>Approved</th>
+                  <th>Pending</th>
+                  <th>Disapproved</th>
+                  <th>Total Marks</th>
+                </tr>
+              </thead>
+              <tbody id="a-analytics-units"></tbody>
+            </table>
+          </div>
+        </div>
+
+        <div class="section">
+          <div class="section-head">
+            <div>
+              <h2>Category Performance Summary</h2>
+              <p class="section-sub">Reports and marks broken down by assessment category.</p>
+            </div>
+          </div>
+          <div class="table-wrap">
+            <table>
+              <thead>
+                <tr>
+                  <th>Category</th>
+                  <th>Total Reports</th>
+                  <th>Approved</th>
+                  <th>Pending</th>
+                  <th>Disapproved</th>
+                  <th>Awarded Marks</th>
+                </tr>
+              </thead>
+              <tbody id="a-analytics-cats"></tbody>
+            </table>
+          </div>
+        </div>
+      </section>
+
+      <!-- ================= ADMIN: UNION & DEPARTMENT MANAGEMENT ================= -->
+      <section id="view-a-units" class="app-view" hidden>
+        <div class="page-header">
+          <div>
+            <h1>Union &amp; Department Management</h1>
+            <p>Institutional directory of all 7 student unions and 2 academic departments.</p>
+          </div>
+        </div>
+
+        <div class="table-wrap">
+          <table>
+            <thead>
+              <tr>
+                <th>Name</th>
+                <th>Type</th>
+                <th>President / Head</th>
+                <th>Contact Person</th>
+                <th>Email &amp; Phone</th>
+                <th>Reports</th>
+                <th>Marks</th>
+                <th>Profile</th>
+              </tr>
+            </thead>
+            <tbody id="a-units-body"></tbody>
+          </table>
+        </div>
+      </section>
+
+      <!-- ================= ADMIN: ACCOUNT MANAGEMENT ================= -->
+      <section id="view-a-accounts" class="app-view" hidden>
+        <div class="page-header">
+          <div>
+            <h1>Account Management</h1>
+            <p>Manage union and department sign-in credentials and password resets.</p>
+          </div>
+        </div>
+
+        <div id="a-acct-msg" class="alert"></div>
+
+        <div class="table-wrap">
+          <table>
+            <thead>
+              <tr>
+                <th>Union / Department</th>
+                <th>Current Username</th>
+                <th>Default Username</th>
+                <th>Set New Password</th>
+                <th>Reset</th>
+              </tr>
+            </thead>
+            <tbody id="a-accounts-body"></tbody>
+          </table>
+        </div>
+      </section>
+
+      <!-- ================= ADMIN: SUBMISSION PERIOD ================= -->
+      <section id="view-a-period" class="app-view" hidden>
+        <div class="page-header">
+          <div>
+            <h1>Submission Period</h1>
+            <p>Control when unions and departments may submit or edit reports.</p>
+          </div>
+          <span id="period-card-badge" class="status-pill"><span class="dot"></span><span id="period-card-text">Status</span></span>
+        </div>
+
+        <div class="surface">
+          <form id="period-form" novalidate>
+            <div class="field">
+              <label class="checkbox-row">
+                <input id="p-open" type="checkbox">
+                <span>Enable submissions (uncheck to immediately close submissions)</span>
+              </label>
+            </div>
+
+            <div class="grid-2">
+              <div class="field">
+                <label for="p-start">Opening Date &amp; Time (optional)</label>
+                <input id="p-start" type="datetime-local">
+              </div>
+              <div class="field">
+                <label for="p-end">Closing Date &amp; Time (optional)</label>
+                <input id="p-end" type="datetime-local">
+              </div>
+            </div>
+
+            <div class="field">
+              <label>Extend Closing Deadline</label>
+              <div class="btn-row">
+                <button type="button" class="btn btn-secondary btn-sm" data-extend-days="1">+1 Day</button>
+                <button type="button" class="btn btn-secondary btn-sm" data-extend-days="3">+3 Days</button>
+                <button type="button" class="btn btn-secondary btn-sm" data-extend-days="7">+7 Days</button>
+                <button type="button" id="p-clear-dates" class="btn btn-secondary btn-sm">Clear Dates</button>
+              </div>
+            </div>
+
+            <div id="p-msg" class="alert"></div>
+
+            <div class="btn-row" style="margin-top: 16px;">
+              <button type="submit" class="btn">Save Submission Period</button>
+              <button id="p-toggle-btn" type="button" class="btn btn-outline-navy">Toggle Open / Close</button>
+            </div>
+          </form>
+        </div>
+      </section>
+
+      <!-- ================= ADMIN: EXCEL REPORTS ================= -->
+      <section id="view-a-excel" class="app-view" hidden>
+        <div class="page-header">
+          <div>
+            <h1>Excel Reports</h1>
+            <p>Download formatted Excel spreadsheets containing report details, status, marks, and admin remarks.</p>
+          </div>
+        </div>
+
+        <div id="xl-msg" class="alert"></div>
+
+        <div class="split-2">
+          <div class="surface">
+            <div class="section-head">
+              <div>
+                <h2>Complete &amp; Status Exports</h2>
+                <p class="section-sub">Export all submissions or filter by review decision.</p>
+              </div>
+            </div>
+            <div class="btn-row">
+              <button type="button" class="btn" data-xl-type="all">All Submissions</button>
+              <button type="button" class="btn btn-secondary" data-xl-type="approved">Approved Only</button>
+              <button type="button" class="btn btn-secondary" data-xl-type="pending">Pending Only</button>
+              <button type="button" class="btn btn-secondary" data-xl-type="rejected">Disapproved Only</button>
+            </div>
+          </div>
+
+          <div class="surface">
+            <div class="section-head">
+              <div>
+                <h2>Category-wise Export</h2>
+                <p class="section-sub">Download submissions for a specific assessment category.</p>
+              </div>
+            </div>
+            <div class="field">
+              <label for="xl-cat">Assessment Category</label>
+              <select id="xl-cat"></select>
+            </div>
+            <button id="xl-cat-btn" type="button" class="btn">Download Category Excel</button>
+          </div>
+
+          <div class="surface">
+            <div class="section-head">
+              <div>
+                <h2>Individual Union Export</h2>
+                <p class="section-sub">Download all submissions for a selected union.</p>
+              </div>
+            </div>
+            <div class="field">
+              <label for="xl-union">Select Union</label>
+              <select id="xl-union"></select>
+            </div>
+            <button id="xl-union-btn" type="button" class="btn">Download Union Excel</button>
+          </div>
+
+          <div class="surface">
+            <div class="section-head">
+              <div>
+                <h2>Individual Department Export</h2>
+                <p class="section-sub">Download all submissions for a selected department.</p>
+              </div>
+            </div>
+            <div class="field">
+              <label for="xl-dept">Select Department</label>
+              <select id="xl-dept"></select>
+            </div>
+            <button id="xl-dept-btn" type="button" class="btn">Download Department Excel</button>
+          </div>
+        </div>
+      </section>
+
+      <!-- ================= ADMIN: SETTINGS ================= -->
+      <section id="view-a-settings" class="app-view" hidden>
+        <div class="page-header">
+          <div>
+            <h1>Settings</h1>
+            <p>System status and administrator account configuration.</p>
+          </div>
+        </div>
+
+        <div class="surface">
+          <div class="section-head">
+            <div>
+              <h2>System Configuration</h2>
+              <p class="section-sub">Live status of database connectivity and assessment parameters.</p>
+            </div>
+          </div>
+          <div class="detail-grid" style="margin-bottom: 0;">
+            <div class="detail-item">
+              <label>Database Connection</label>
+              <div id="set-db-status">Connected</div>
+            </div>
+            <div class="detail-item">
+              <label>Submission Period</label>
+              <div id="set-window-status">Open</div>
+            </div>
+            <div class="detail-item">
+              <label>Registered Unions</label>
+              <div>7 Student Unions</div>
+            </div>
+            <div class="detail-item">
+              <label>Registered Departments</label>
+              <div>2 Academic Departments</div>
+            </div>
+          </div>
+        </div>
+
+        <div class="surface">
+          <div class="section-head">
+            <div>
+              <h2>Maintenance Mode</h2>
+              <p class="section-sub">Pause the portal for union and department users while auditing reports before announcement.</p>
+            </div>
+          </div>
+          <div class="field">
+            <label class="checkbox-row">
+              <input id="set-maint-on" type="checkbox">
+              <span>Pause site for maintenance (hides portal from unions and departments; admin retains full access)</span>
+            </label>
+          </div>
+          <div class="field">
+            <label for="set-maint-msg">Maintenance Notice (optional)</label>
+            <input id="set-maint-msg" type="text" placeholder="Assessment auditing is currently underway. Final results and standings will be announced shortly.">
+          </div>
+          <div id="set-maint-alert" class="alert"></div>
+          <button id="set-maint-save" type="button" class="btn">Save Maintenance Settings</button>
+        </div>
+
+        <div class="surface">
+          <div class="section-head">
+            <div>
+              <h2>Administrator Credentials</h2>
+              <p class="section-sub">Update your administrator username or password.</p>
+            </div>
+          </div>
+          <button id="a-open-pw-btn" type="button" class="btn">Update Admin Login / Password</button>
+        </div>
+      </section>
+    </main>
+  </div>
+
+  <!-- =====================================================================
+       MODAL: REPORT DETAILS & ADMIN EVALUATION
+       ===================================================================== -->
+  <div id="report-modal" class="modal-backdrop" hidden>
+    <div class="modal" role="dialog" aria-modal="true" aria-labelledby="rm-title">
+      <div class="modal-head">
+        <h3 id="rm-title">Report Details</h3>
+        <button id="rm-close" class="modal-close" type="button" aria-label="Close">&times;</button>
+      </div>
+      <div id="rm-body" class="modal-body"></div>
+    </div>
+  </div>
+
+  <!-- =====================================================================
+       MODAL: CHANGE PASSWORD / ACCOUNT CREDENTIALS
+       ===================================================================== -->
+  <div id="pw-modal" class="modal-backdrop" hidden>
+    <div class="modal modal-sm" role="dialog" aria-modal="true" aria-labelledby="pwm-title">
+      <div class="modal-head">
+        <h3 id="pwm-title">Change Password</h3>
+        <button id="pwm-close" class="modal-close" type="button" aria-label="Close">&times;</button>
+      </div>
+      <div class="modal-body">
+        <div id="pwm-force-notice" class="alert alert-warning" hidden>
+          For security, you must change your initial default password before accessing the portal.
+        </div>
+
+        <form id="pw-form" novalidate style="margin-top: 10px;">
+          <div class="field">
+            <label for="pw-username">Username</label>
+            <input id="pw-username" type="text" autocapitalize="none" required>
+            <div class="hint">3–30 characters: lowercase letters, numbers, . _ -</div>
+          </div>
+          <div class="field">
+            <label for="pw-current">Current Password</label>
+            <div class="pw-wrap">
+              <input id="pw-current" type="password" autocomplete="current-password" required>
+              <button type="button" class="pw-toggle" data-toggle-pw="pw-current">Show</button>
+            </div>
+          </div>
+          <div class="field">
+            <label for="pw-new">New Password</label>
+            <div class="pw-wrap">
+              <input id="pw-new" type="password" autocomplete="new-password">
+              <button type="button" class="pw-toggle" data-toggle-pw="pw-new">Show</button>
+            </div>
+            <div class="hint" id="pw-new-hint">Minimum 6 characters.</div>
+          </div>
+          <div class="field">
+            <label for="pw-confirm">Confirm New Password</label>
+            <div class="pw-wrap">
+              <input id="pw-confirm" type="password" autocomplete="new-password">
+              <button type="button" class="pw-toggle" data-toggle-pw="pw-confirm">Show</button>
+            </div>
+          </div>
+
+          <div id="pw-msg" class="alert"></div>
+
+          <div class="btn-row" style="margin-top: 16px; justify-content: space-between;">
+            <button type="submit" class="btn">Save Changes</button>
+            <button id="pw-cancel" type="button" class="btn btn-secondary">Cancel</button>
+          </div>
+        </form>
+      </div>
+    </div>
+  </div>
+
+  <!-- =====================================================================
+       MODAL: ADMIN VIEW UNION/DEPARTMENT PROFILE
+       ===================================================================== -->
+  <div id="unit-modal" class="modal-backdrop" hidden>
+    <div class="modal" role="dialog" aria-modal="true" aria-labelledby="um-title">
+      <div class="modal-head">
+        <h3 id="um-title">Union / Department Profile</h3>
+        <button id="um-close" class="modal-close" type="button" aria-label="Close">&times;</button>
+      </div>
+      <div id="um-body" class="modal-body"></div>
+    </div>
+  </div>
+
+  <script src="/app.js"></script>
+</body>
+</html>
