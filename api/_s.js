@@ -1,4 +1,5 @@
-const URL_ = (process.env.SUPABASE_URL || '').replace(/\/$/, '');
+const cleanUrl = u => { try { return u ? new URL(u.trim()).origin : ''; } catch (_) { return (u || '').trim().replace(/\/+$/, ''); } };
+const URL_ = cleanUrl(process.env.SUPABASE_URL);
 const SK = process.env.SUPABASE_SERVICE_ROLE_KEY, AK = process.env.SUPABASE_ANON_KEY;
 const H = (k, x) => ({ apikey: k, ...(k && k.startsWith('sb_') ? {} : { Authorization: 'Bearer ' + k }), 'Content-Type': 'application/json', ...x });
 const mail = u => u + '@cau-portal.app';
