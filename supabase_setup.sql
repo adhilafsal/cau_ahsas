@@ -15,6 +15,12 @@ create table if not exists public.docs (
 );
 alter table public.docs enable row level security;
 
+grant usage on schema public to anon, authenticated, service_role;
+grant all on table public.members to service_role;
+grant select on table public.members to authenticated;
+grant all on table public.docs to service_role;
+grant select, insert, update, delete on table public.docs to authenticated;
+
 create or replace function public.is_admin() returns boolean language sql stable security definer set search_path=public as
 $$ select exists(select 1 from members where id=auth.uid() and role='admin') $$;
 create or replace function public.my_union() returns text language sql stable security definer set search_path=public as
