@@ -17,7 +17,7 @@ module.exports = async (req, res) => {
         id = j.id;
       }
       const m = await s.rest('members', { method: 'POST', headers: { Prefer: 'resolution=ignore-duplicates' }, body: JSON.stringify({ id, union_key: key, role, username }) });
-      out.push(username + ': ' + (m.ok ? 'ok' : 'member row FAILED'));
+      out.push(username + ': ' + (m.ok ? 'ok' : 'member row FAILED (' + (m.json?.message || m.json?.error || m.status) + ')'));
     }
     res.status(200).send(out.join('\n'));
   } catch (e) { res.status(500).send('Setup error: ' + e.message); }

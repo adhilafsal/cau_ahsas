@@ -13,7 +13,9 @@ async function userFromToken(req) {
 async function rest(path, opt = {}) {
   const r = await fetch(URL_ + '/rest/v1/' + path, { ...opt, headers: H(SK, opt.headers) });
   const t = await r.text();
-  return { ok: r.ok, json: t ? JSON.parse(t) : null };
+  let json = null;
+  try { json = t ? JSON.parse(t) : null; } catch (_) { json = { message: t }; }
+  return { ok: r.ok, status: r.status, json };
 }
 const member = async id => (await rest('members?id=eq.' + id + '&select=*')).json?.[0] || null;
 const adminUpdate = (id, b) => fetch(URL_ + '/auth/v1/admin/users/' + id, { method: 'PUT', headers: H(SK), body: JSON.stringify(b) });
